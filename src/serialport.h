@@ -1,0 +1,48 @@
+/*
+ *  Project:    moba-illumination
+ *
+ *  Copyright (C) 2022 Stefan Paproth <pappi-@gmx.de>
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Affero General Public License as
+ *  published by the Free Software Foundation, either version 3 of the
+ *  License, or (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU Affero General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Affero General Public License
+ *  along with this program. If not, see <https://www.gnu.org/licenses/agpl.txt>.
+ *
+ */
+
+#pragma once
+
+#include <filesystem>
+#include <string_view>
+#include <fcntl.h>
+#include <termios.h>
+
+class SerialPort {
+    int fd_ = -1;
+
+public:
+    explicit SerialPort(const std::filesystem::path& port);
+
+    ~SerialPort();
+
+    SerialPort(const SerialPort&) = delete;
+    SerialPort& operator=(const SerialPort&) = delete;
+
+    [[nodiscard]]
+    bool is_open() const noexcept;
+
+    [[nodiscard]]
+    bool configure(const speed_t baud = B9600) const;
+
+    [[nodiscard]]
+    bool send(std::string_view data) const;
+};
+
