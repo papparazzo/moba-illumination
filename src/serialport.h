@@ -44,5 +44,8 @@ public:
 
     [[nodiscard]]
     bool send(std::string_view data) const;
+
+    [[nodiscard]]
+    std::string readLine() const;
 };
 
