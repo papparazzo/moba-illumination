@@ -22,8 +22,6 @@
 
 #include <filesystem>
 #include <string_view>
-#include <fcntl.h>
-#include <termios.h>
 
 class SerialPort {
     int fd_ = -1;
@@ -37,15 +35,12 @@ public:
     SerialPort& operator=(const SerialPort&) = delete;
 
     [[nodiscard]]
-    bool is_open() const noexcept;
-
-    [[nodiscard]]
-    bool configure(const speed_t baud = B9600) const;
-
-    [[nodiscard]]
     bool send(std::string_view data) const;
 
     [[nodiscard]]
     std::string readLine() const;
+
+    void flush() const noexcept;
 };
 
+using SerialPortPtr = std::shared_ptr<SerialPort>;

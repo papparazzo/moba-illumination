@@ -20,26 +20,24 @@
 
 #include "monitor.h"
 
-#include <iomanip>
 #include <string>
 
 void Monitor::appendAction(const std::string &action, const std::string &message) {
-    std::lock_guard l{m};
-
     std::cerr << moba::LogLevel::NOTICE << "[" << action << "] " << message << std::endl;
 }
 
 void Monitor::appendAction(const moba::LogLevel level, const std::string &action) {
-    std::lock_guard l{m};
-
     std::cerr << level << action << std::endl;
 }
 
 void Monitor::printException(const std::string &where, const std::string &what) {
-    std::lock_guard l{m};
     std::cerr << moba::LogLevel::CRITICAL << where << " " << what << std::endl;
 }
 
 void Monitor::printStatus(const std::string &status) {
     std::cerr << moba::LogLevel::NOTICE << "Status switched to <" << status << ">" << std::endl;
+}
+
+void Monitor::printSwitchAction(const std::uint16_t controller, const std::uint16_t port, const FunctionState functionState) {
+    std::cerr << moba::LogLevel::NOTICE << "<" << controller << ":" << port << "> status switched to <" << functionStateEnumToString(functionState) << ">" << std::endl;
 }

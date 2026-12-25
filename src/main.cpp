@@ -24,7 +24,6 @@
 #include <moba-common/ini.h>
 #include <moba-common/version.h>
 #include <moba-common/helper.h>
-#include <moba-common/ipc.h>
 
 #include "../config.h"
 #include "msghandler.h"

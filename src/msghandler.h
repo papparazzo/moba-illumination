@@ -18,7 +18,6 @@
  *
  */
 
-
 #pragma once
 
 #include <memory>
@@ -27,7 +26,6 @@
 #include "moba/endpoint.h"
 #include "moba/environmentmessages.h"
 #include "moba/systemmessages.h"
-
 #include "moba/clientmessages.h"
 
 class MsgHandler final {

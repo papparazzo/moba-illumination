@@ -20,10 +20,9 @@
 
 #pragma once
 
-#include <boost/circular_buffer.hpp>
 #include <moba-common/loggerprefix.h>
-#include <moba-common/screen.h>
 
+#include "moba/enumfunctionstate.h"
 #include "moba/systemmessages.h"
 
 class Monitor final {
@@ -36,10 +35,7 @@ public:
 
     void printStatus(const std::string &status);
 
-private:
-    std::mutex m;
-    boost::circular_buffer<std::string> actions{20};
-    boost::circular_buffer<std::string> canBusActions{20};
+    void printSwitchAction(const std::uint16_t controller, const std::uint16_t port, const FunctionState functionState);
 };
 
 using MonitorPtr = std::shared_ptr<Monitor>;
