@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include <moba-common/loggerprefix.h>
 
 #include "moba/enumfunctionstate.h"
@@ -35,7 +39,7 @@ public:
 
     void printStatus(const std::string &status);
 
-    void printSwitchAction(const std::uint16_t controller, const std::uint16_t port, const FunctionState functionState);
+    void printSwitchAction(std::uint16_t controller, std::uint16_t port, FunctionState functionState);
 };
 
 using MonitorPtr = std::shared_ptr<Monitor>;

@@ -20,8 +20,11 @@
 
 #pragma once
 
-#include <memory>
+#include <cstdint>
 #include <map>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "monitor.h"
 #include "serialport.h"
@@ -47,15 +50,14 @@ private:
     void setFunctions(EnvironmentSetFunctions &&data) const;
 
     void init();
-    void shutdown();
-	void selfTesting() const;
+    void shutdown() const;
+    void selfTesting() const;
     void reset(ClientReset &&data) const;
     void sendAll(const std::string &msg) const;
 
     static bool isOriginalArduino(std::string_view tty_name);
-    static std::uint16_t toUint16(const std::string& str);
-
-    bool closing{false};
+    static std::optional<std::uint16_t> requestId(const SerialPort &port);
+    static std::optional<std::uint16_t> toUint16(std::string_view str);
 
     EndpointPtr    endpoint;
     MonitorPtr     monitor;

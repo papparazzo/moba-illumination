@@ -18,14 +18,18 @@
  *
  */
 
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <iostream>
 #include <memory>
+#include <stdexcept>
+#include <string>
 
-#include <moba-common/daemon.h>
 #include <moba-common/ini.h>
 #include <moba-common/version.h>
-#include <moba-common/helper.h>
 
-#include "../config.h"
+#include "config.h"
 #include "msghandler.h"
 
 #include "moba/socket.h"
@@ -41,24 +45,43 @@ namespace {
         "::1",
         7000
     };
+
+    // A local ./config takes precedence (development), otherwise the installed file is used
+    std::filesystem::path getConfigFile() {
+        const auto fileName = std::string{PACKAGE_NAME} + ".conf";
+
+        if(
+            const auto local = std::filesystem::path{"config"} / fileName;
+            std::filesystem::exists(local)
+        ) {
+            return local;
+        }
+
+        const auto global = std::filesystem::path{SYS_CONF_DIR} / fileName;
+        if(std::filesystem::exists(global)) {
+            return global;
+        }
+        throw std::runtime_error{"configuration file <" + global.string() + "> not found"};
+    }
 }
 
-int main(const int argc, char *argv[]) {
-    if(argc == 2) {
-        appData.host = std::string(argv[1]);
+int main(const int argc, char *argv[]) try {
+    unsigned int deviceId = 0;
+
+    //    moba::Daemon daemon{appData.appName};
+    //    daemon.daemonize();
+
+    {
+        moba::Ini ini{getConfigFile().string()};
+
+        appData.port = ini.getInt("settings", "port", appData.port);
+        appData.host = ini.getString("settings", "host", appData.host);
+        deviceId = ini.getInt("settings", "device_id", deviceId);
     }
 
-	unsigned int deviceId = 0;
-
-//    moba::Daemon daemon{appData.appName};
-
-//    daemon.daemonize();
-
-    auto ini = std::make_shared<moba::Ini>(std::string{"./config/" /*SYSCONFDIR*/} + "/" + PACKAGE_NAME + ".conf");
-
-    appData.port = ini->getInt("settings", "port", appData.port);
-    appData.host = ini->getString("settings", "host", appData.host);
-	deviceId = ini->getInt("settings", "device_id", deviceId);
+    if(argc == 2) {
+        appData.host = argv[1];
+    }
 
     const auto socket = std::make_shared<Socket>(appData.host, appData.port);
     const auto endpoint = EndpointPtr{new Endpoint{
@@ -66,7 +89,7 @@ int main(const int argc, char *argv[]) {
         appData.appName,
         std::string{"environment #"} + std::to_string(deviceId),
         appData.version,
-        {Message::SYSTEM, Message::TIMER, Message::ENVIRONMENT}
+        {Message::SYSTEM, Message::ENVIRONMENT}
     }};
 
     const auto monitor = std::make_shared<Monitor>();
@@ -75,4 +98,7 @@ int main(const int argc, char *argv[]) {
     handler();
 
     return EXIT_SUCCESS;
+} catch(const std::exception &e) {
+    std::cerr << moba::LogLevel::CRITICAL << "main " << e.what() << std::endl;
+    return EXIT_FAILURE;
 }

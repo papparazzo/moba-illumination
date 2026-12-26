@@ -12,7 +12,7 @@
 #define PACKAGE_NAME "@CMAKE_PROJECT_NAME@"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "@CMAKE_PROJECT_NAME@ @moba-environment_VERSION@"
+#define PACKAGE_STRING "@CMAKE_PROJECT_NAME@ @CMAKE_PROJECT_VERSION@"
 
 /* Define to the one symbol short name of this package. */
 #define PACKAGE_TARNAME "@CMAKE_PROJECT_NAME@"
@@ -26,5 +26,5 @@
 /* Version number of package */
 #define VERSION "@CMAKE_PROJECT_VERSION@"
 
-#define SYS_CONF_DIR "@CMAKE_INSTALL_SYSCONFDIR@"
+#define SYS_CONF_DIR "@CMAKE_INSTALL_FULL_SYSCONFDIR@"
 
