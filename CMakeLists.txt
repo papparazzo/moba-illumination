@@ -14,6 +14,8 @@ add_executable(
     src/main.cpp
     src/monitor.cpp
     src/msghandler.cpp
+    src/serialport.cpp
+    src/arduinolist.cpp
 )
 
 install(TARGETS moba-illumination)

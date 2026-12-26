@@ -22,6 +22,7 @@
 
 #include <memory>
 
+#include "arduinolist.h"
 #include "monitor.h"
 #include "moba/endpoint.h"
 #include "moba/environmentmessages.h"
@@ -30,7 +31,7 @@
 
 class MsgHandler final {
 public:
-    MsgHandler(unsigned int deviceId, EndpointPtr endpoint, MonitorPtr monitor);
+    MsgHandler(unsigned int deviceId, EndpointPtr endpoint, MonitorPtr monitor, ArduinoListPtr arduinoList);
 
     ~MsgHandler() noexcept = default;
 
@@ -45,12 +46,13 @@ private:
     void setFunctions(EnvironmentSetFunctions &&data) const;
 
     void shutdown();
-	void selftesting();
+	void selfTesting() const;
     void reset(ClientReset &&data) const;
 
     bool closing{false};
 
-    EndpointPtr  endpoint;
-    MonitorPtr   monitor;
-    unsigned int deviceId;
+    EndpointPtr    endpoint;
+    MonitorPtr     monitor;
+    ArduinoListPtr arduinoList;
+    unsigned int   deviceId;
 };

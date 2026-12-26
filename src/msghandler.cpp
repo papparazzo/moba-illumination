@@ -22,34 +22,41 @@
 #include "moba/timermessages.h"
 #include "moba/environmentmessages.h"
 
-#include <moba-common/ipc.h>
 #include <thread>
-#include <syslog.h>
 
 #include "msghandler.h"
-#include "moba/registry.h"
 #include "moba/clientmessages.h"
 
-#include <thread>
 #include <functional>
 #include <utility>
+
+#include <chrono>
+#include <expected>
+#include <string>
+
+#include <unistd.h>
+
+#include "arduinolist.h"
 
 MsgHandler::MsgHandler(
     const unsigned int deviceId,
     EndpointPtr endpoint,
-    MonitorPtr monitor
-): endpoint{std::move(endpoint)}, monitor{std::move(monitor)}, deviceId{deviceId} {
+    MonitorPtr monitor,
+    ArduinoListPtr arduinoList
+) : endpoint{std::move(endpoint)}, monitor{std::move(monitor)}, arduinoList{std::move(arduinoList)}, deviceId{deviceId} {
 }
 
 void MsgHandler::operator()() {
     while(!closing) {
         try {
             endpoint->connect();
+            arduinoList->init();
             Registry registry;
             registry.registerHandler<ClientShutdown>([this]{shutdown();});
-			registry.registerHandler<ClientSelfTesting>([this]{selftesting();});
-            registry.registerHandler<ClientReset>(std::bind(&MsgHandler::reset, this, std::placeholders::_1));
-            registry.registerHandler<EnvironmentSetFunctions>(std::bind(&MsgHandler::setFunctions, this, std::placeholders::_1));
+			registry.registerHandler<ClientSelfTesting>([this]{selfTesting();});
+            registry.registerHandler<ClientReset>([this]<typename T0>(T0 && PH1) { reset(std::forward<T0>(PH1)); });
+            registry.registerHandler<EnvironmentSetFunctions>([this]<typename T0>(T0 && PH1) { setFunctions(std::forward<T0>(PH1)); });
+            registry.registerHandler<SystemHardwareStateChanged>([this]<typename T0>(T0 && PH1) { setHardwareState(std::forward<T0>(PH1)); });
 
             while(!closing) {
                 registry.handleMsg(endpoint->waitForNewMsg());
@@ -74,8 +81,28 @@ void MsgHandler::reset(ClientReset &&data) const {
     }
 }
 
-void MsgHandler::selftesting() {
 
+void MsgHandler::selfTesting() const {
+    arduinoList->selfTesting();
+}
+
+void MsgHandler::setHardwareState(SystemHardwareStateChanged &&data) const {
+    switch(data.hardwareState) {
+        case SystemHardwareStateChanged::HardwareState::INCIDENT:
+        case SystemHardwareStateChanged::HardwareState::NO_CONNECTION:
+        case SystemHardwareStateChanged::HardwareState::MANUAL:
+        case SystemHardwareStateChanged::HardwareState::READY:
+        case SystemHardwareStateChanged::HardwareState::AUTOMATIC:
+            break;
+
+        case SystemHardwareStateChanged::HardwareState::STANDBY:
+            arduinoList->standBy();
+            break;
+
+        case SystemHardwareStateChanged::HardwareState::SHUTDOWN:
+            arduinoList->shutDown();
+            break;
+    }
 }
 
 void MsgHandler::setFunctions(EnvironmentSetFunctions &&data) const {
@@ -83,8 +110,7 @@ void MsgHandler::setFunctions(EnvironmentSetFunctions &&data) const {
         if (iter.address.deviceId != deviceId) {
             continue;
         }
-        std::cout <<
-            "Controller <" << iter.address.address.controller << ":" << iter.address.address.port <<
-                "> set to <" << functionStateEnumToString(iter.functionState) << std::endl;
+
+        monitor->printSwitchAction(iter.address.address.controller, iter.address.address.port, iter.functionState);
     }
 }
