@@ -33,24 +33,24 @@
 #include <chrono>
 #include <expected>
 #include <string>
+#include <fstream>
 
 #include <unistd.h>
 
-#include "arduinolist.h"
+#include "serialport.h"
 
 MsgHandler::MsgHandler(
     const unsigned int deviceId,
     EndpointPtr endpoint,
-    MonitorPtr monitor,
-    ArduinoListPtr arduinoList
-) : endpoint{std::move(endpoint)}, monitor{std::move(monitor)}, arduinoList{std::move(arduinoList)}, deviceId{deviceId} {
+    MonitorPtr monitor
+) : endpoint{std::move(endpoint)}, monitor{std::move(monitor)}, deviceId{deviceId} {
 }
 
 void MsgHandler::operator()() {
     while(!closing) {
         try {
             endpoint->connect();
-            arduinoList->init();
+            init();
             Registry registry;
             registry.registerHandler<ClientShutdown>([this]{shutdown();});
 			registry.registerHandler<ClientSelfTesting>([this]{selfTesting();});
@@ -83,7 +83,8 @@ void MsgHandler::reset(ClientReset &&data) const {
 
 
 void MsgHandler::selfTesting() const {
-    arduinoList->selfTesting();
+    monitor->appendAction(moba::LogLevel::NOTICE, "self-testing requested by client");
+    sendAll("<T>");
 }
 
 void MsgHandler::setHardwareState(SystemHardwareStateChanged &&data) const {
@@ -96,11 +97,11 @@ void MsgHandler::setHardwareState(SystemHardwareStateChanged &&data) const {
             break;
 
         case SystemHardwareStateChanged::HardwareState::STANDBY:
-            arduinoList->standBy();
+            sendAll("<S>");
             break;
 
         case SystemHardwareStateChanged::HardwareState::SHUTDOWN:
-            arduinoList->shutDown();
+            sendAll("<SD>");
             break;
     }
 }
@@ -111,6 +112,76 @@ void MsgHandler::setFunctions(EnvironmentSetFunctions &&data) const {
             continue;
         }
 
+        auto controller = iter.address.address.controller;
+        auto port = iter.address.address.port;
+
+        if(!arduinos.contains(controller)) {
+            endpoint->sendMsg(ClientError{ErrorId::INCORRECT_CONFIGURATION, std::format("Invalid controller: {}", controller)});
+            continue;
+        }
+
+        if(arduinos[controller]->send(std::format("<S:{}:{}>", port, functionStateEnumToString(iter.functionState)))) {
+            endpoint->sendMsg(ClientError{ErrorId::UNKNOWN_ERROR, std::format("Invalid controller: {}", controller)});
+        }
+
         monitor->printSwitchAction(iter.address.address.controller, iter.address.address.port, iter.functionState);
     }
 }
+
+void MsgHandler::init() {
+    for (
+        std::error_code ec;
+        const auto& entry : std::filesystem::directory_iterator("/dev", ec)
+    ) {
+        auto name = entry.path().filename().string();
+        if (!name.starts_with("ttyACM") || !isOriginalArduino(name)) {
+            continue;
+        }
+
+        const auto ctrl = std::make_shared<SerialPort>(entry.path());
+
+        if(!ctrl->send("<I>")) {
+            monitor->printException("init", "Arduino did not respond to <I> command");
+        }
+
+        ctrl->flush();
+        auto id = toUint16(ctrl->readLine());
+        arduinos[id] = ctrl;
+    }
+}
+
+// checks if /sys returns original-arduino vendor-ID (2341 / 2a03)
+bool MsgHandler::isOriginalArduino(const std::string_view tty_name) {
+    std::filesystem::path vid_path = std::filesystem::path("/sys/class/tty") / tty_name / "device/../idVendor";
+    std::ifstream file{vid_path};
+    if (!file) {
+        return false;
+    }
+
+    std::string vid;
+    std::getline(file, vid);
+    return vid.starts_with("2341") || vid.starts_with("2a03");
+}
+
+void MsgHandler::sendAll(const std::string &msg) const {
+    for(const auto&[fst, snd]: arduinos) {
+        if(snd->send(msg)) {
+            monitor->printException("sendAll", std::format("sending to controller <{}> with message <{}> failed", fst, msg));
+        }
+    }
+}
+
+std::uint16_t MsgHandler::toUint16(const std::string& str) {
+    if (!str.empty() && str[0] == '-') {
+        throw std::out_of_range("Negative value or empty");
+    }
+
+    std::size_t pos = 0;
+    const auto val = std::stoul(str, &pos);
+
+    if (pos != str.size() || val > std::numeric_limits<std::uint16_t>::max()) {
+        throw std::out_of_range("Invalid or out of uint16_t range");
+    }
+    return static_cast<std::uint16_t>(val);
+}
+

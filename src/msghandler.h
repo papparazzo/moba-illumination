@@ -21,9 +21,10 @@
 #pragma once
 
 #include <memory>
+#include <map>
 
-#include "arduinolist.h"
 #include "monitor.h"
+#include "serialport.h"
 #include "moba/endpoint.h"
 #include "moba/environmentmessages.h"
 #include "moba/systemmessages.h"
@@ -31,7 +32,7 @@
 
 class MsgHandler final {
 public:
-    MsgHandler(unsigned int deviceId, EndpointPtr endpoint, MonitorPtr monitor, ArduinoListPtr arduinoList);
+    MsgHandler(unsigned int deviceId, EndpointPtr endpoint, MonitorPtr monitor);
 
     ~MsgHandler() noexcept = default;
 
@@ -45,14 +46,19 @@ private:
     void setHardwareState(SystemHardwareStateChanged &&data) const;
     void setFunctions(EnvironmentSetFunctions &&data) const;
 
+    void init();
     void shutdown();
 	void selfTesting() const;
     void reset(ClientReset &&data) const;
+    void sendAll(const std::string &msg) const;
+
+    static bool isOriginalArduino(std::string_view tty_name);
+    static std::uint16_t toUint16(const std::string& str);
 
     bool closing{false};
 
     EndpointPtr    endpoint;
     MonitorPtr     monitor;
-    ArduinoListPtr arduinoList;
     unsigned int   deviceId;
+    std::map<std::uint16_t, SerialPortPtr> arduinos;
 };
