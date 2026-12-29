@@ -56,8 +56,8 @@ private:
     void sendAll(const std::string &msg) const;
 
     static bool isOriginalArduino(std::string_view tty_name);
-    static std::optional<std::uint16_t> requestId(const SerialPort &port);
-    static std::optional<std::uint16_t> toUint16(std::string_view str);
+    static std::uint16_t requestId(const SerialPort &port);
+    static std::uint16_t toUint16(std::string_view str);
 
     EndpointPtr    endpoint;
     MonitorPtr     monitor;

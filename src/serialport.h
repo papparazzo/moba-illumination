@@ -40,6 +40,9 @@ public:
     bool send(std::string_view data) const;
 
     [[nodiscard]]
+    bool sendLine(std::string data) const;
+
+    [[nodiscard]]
     std::string readLine() const;
 
     void flush() const noexcept;

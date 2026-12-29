@@ -94,6 +94,8 @@ int main(const int argc, char *argv[]) try {
 
     const auto monitor = std::make_shared<Monitor>();
 
+    monitor->appendAction(moba::LogLevel::NOTICE, std::format("starting device #{}...", deviceId));
+
     MsgHandler handler{deviceId, endpoint, monitor};
     handler();
 

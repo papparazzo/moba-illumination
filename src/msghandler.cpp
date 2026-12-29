@@ -36,8 +36,17 @@
 #include "moba/registry.h"
 
 namespace {
-    // Opening the port resets many boards, their bootloader needs up to two seconds
+    // Opening the port resets many boards; their bootloader needs up to two seconds
     constexpr int INIT_ATTEMPTS = 4;
+
+    int functionStateEnumToInt(const FunctionState s) {
+        switch(s) {
+            case FunctionState::OFF: return 0;
+            case FunctionState::ON: return 1;
+            case FunctionState::TRIGGER: return 2;
+            default: throw moba::UnsupportedOperationException{"FunctionState: invalid value given"};
+        }
+    }
 }
 
 MsgHandler::MsgHandler(
@@ -92,7 +101,6 @@ void MsgHandler::reset(ClientReset &&data) const {
     }
 }
 
-
 void MsgHandler::selfTesting() const {
     monitor->appendAction(moba::LogLevel::NOTICE, "self-testing requested by client");
     sendAll("<T>");
@@ -112,7 +120,7 @@ void MsgHandler::setHardwareState(SystemHardwareStateChanged &&data) const {
 
         case SystemHardwareStateChanged::HardwareState::STANDBY:
             //- **Standby**: Brauchen die Arduinos nach `<S>` ein Kommando zum Aufwecken, oder erledigt das die Firmware beim nächsten Schaltbefehl?
-            sendAll("<Stop>");
+            sendAll("<E1>");
             break;
 
         case SystemHardwareStateChanged::HardwareState::SHUTDOWN:
@@ -139,10 +147,12 @@ void MsgHandler::setFunctions(EnvironmentSetFunctions &&data) const {
             continue;
         }
 
-        const auto msg = std::format("<S:{}:{}>", port, functionStateEnumToString(iter.functionState));
-
-        if(!arduino->second->send(msg)) {
-            const auto error = std::format("sending to controller <{}> with message <{}> failed", controller, msg);
+        if(
+            const auto msg = std::format("<A{}:{}>", functionStateEnumToInt(iter.functionState), port);
+            !arduino->second->sendLine(msg)
+        ) {
+            const auto error =
+                std::format("sending to controller <{}> with message <{}> failed", controller, msg);
             monitor->printException("MsgHandler::setFunctions()", error);
             endpoint->sendMsg(ClientError{ErrorId::UNKNOWN_ERROR, error});
             continue;
@@ -163,15 +173,15 @@ void MsgHandler::init() {
 
         try {
             auto ctrl = std::make_shared<SerialPort>(entry.path());
-            const auto id = requestId(*ctrl);
 
-            if(!id) {
-                monitor->printException("MsgHandler::init()", std::format("<{}> did not respond with a valid id", name));
-                continue;
-            }
-
-            if(!arduinos.try_emplace(*id, std::move(ctrl)).second) {
-                monitor->printException("MsgHandler::init()", std::format("<{}> ignored, id <{}> is already in use", name, *id));
+            if(
+                const auto id = requestId(*ctrl);
+                !arduinos.try_emplace(id, std::move(ctrl)).second
+            ) {
+                monitor->printException(
+                    "MsgHandler::init()",
+                    std::format("<{}> ignored, id <{}> is already in use", name, id)
+                );
             }
         } catch(const std::exception &e) {
             monitor->printException("MsgHandler::init()", std::format("<{}>: {}", name, e.what()));
@@ -179,22 +189,24 @@ void MsgHandler::init() {
     }
 }
 
-std::optional<std::uint16_t> MsgHandler::requestId(const SerialPort &port) {
+std::uint16_t MsgHandler::requestId(const SerialPort &port) {
     for(int i = 0; i < INIT_ATTEMPTS; ++i) {
         port.flush();
-        if(!port.send("<I>")) {
+        if(!port.sendLine("<I>")) {
             continue;
         }
         if(const auto id = toUint16(port.readLine())) {
             return id;
         }
     }
-    return std::nullopt;
+    throw std::runtime_error{std::format("could not get id from arduino after {} attempts", INIT_ATTEMPTS)};
 }
 
 // checks if /sys returns original-arduino vendor-ID (2341 / 2a03)
 bool MsgHandler::isOriginalArduino(const std::string_view tty_name) {
-    std::filesystem::path vid_path = std::filesystem::path("/sys/class/tty") / tty_name / "device/../idVendor";
+    std::filesystem::path vid_path =
+        std::filesystem::path("/sys/class/tty") / tty_name / "device/../idVendor";
+
     std::ifstream file{vid_path};
     if (!file) {
         return false;
@@ -207,18 +219,24 @@ bool MsgHandler::isOriginalArduino(const std::string_view tty_name) {
 
 void MsgHandler::sendAll(const std::string &msg) const {
     for(const auto&[fst, snd]: arduinos) {
-        if(!snd->send(msg)) {
-            monitor->printException("MsgHandler::sendAll()", std::format("sending to controller <{}> with message <{}> failed", fst, msg));
+        if(!snd->sendLine(msg)) {
+            monitor->printException(
+                "MsgHandler::sendAll()",
+                std::format("sending to controller <{}> with message <{}> failed", fst, msg)
+            );
         }
     }
 }
 
-std::optional<std::uint16_t> MsgHandler::toUint16(const std::string_view str) {
+std::uint16_t MsgHandler::toUint16(const std::string_view str) {
     std::uint16_t val{};
     const auto end = str.data() + str.size();
 
-    if(const auto [ptr, ec] = std::from_chars(str.data(), end, val); ec != std::errc{} || ptr != end) {
-        return std::nullopt;
+    if(
+        const auto [ptr, ec] = std::from_chars(str.data(), end, val);
+        ec != std::errc{} || ptr != end
+    ) {
+        throw std::runtime_error{std::format("could not convert {} into uint", str)};
     }
     return val;
 }

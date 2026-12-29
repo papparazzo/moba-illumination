@@ -58,7 +58,7 @@ SerialPort::SerialPort(const std::filesystem::path& port) {
         fail("Failed to get serial port attributes");
     }
 
-    constexpr speed_t baud = B9600;
+    constexpr speed_t baud = B115200;
 
     cfsetospeed(&tty, baud);
     cfsetispeed(&tty, baud);
@@ -79,6 +79,11 @@ SerialPort::~SerialPort() {
     if(fd_ >= 0) {
         close(fd_);
     }
+}
+
+bool SerialPort::sendLine(std::string data) const {
+    data.push_back('\n');
+    return send(data);
 }
 
 bool SerialPort::send(std::string_view data) const {
